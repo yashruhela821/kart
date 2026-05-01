@@ -1,0 +1,402 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String         @id @default(cuid())
+  firstName      String
+  lastName       String
+  phoneNumber    String         @unique
+  gender         Gender
+  email          String?        @unique
+  dateOfBirth    DateTime       @db.Date
+  profilePhoto   String?
+  referralCode   String?        @unique
+  referredById   String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  deletedAt      DateTime?
+  role           Role           @default(CUSTOMER)
+  addresses      Address[]
+  cards          Card[]
+  cart           Cart?
+  orders         Order[]
+  vendorProducts Product[]      @relation("VendorProducts")
+  refreshTokens  RefreshToken[]
+  referredBy     User?          @relation("Referrals", fields: [referredById], references: [id])
+  referredUsers  User[]         @relation("Referrals")
+  vendorProfile  VendorProfile?
+  wallet Wallet?
+
+  @@index([referredById])
+  @@index([deletedAt])
+  @@map("users")
+}
+
+model VendorProfile {
+  id                String       @id @default(cuid())
+  userId            String       @unique
+  businessName      String
+  businessType      BusinessType @default(INDIVIDUAL)
+  businessEmail     String?
+  businessPhone     String?
+  description       String?
+  gstNumber         String?      @unique
+  panNumber         String?      @unique
+  aadhaarNumber     String?
+  isKycVerified     Boolean      @default(false)
+  bankAccountNumber String?
+  bankIfscCode      String?
+  bankAccountName   String?
+  bankName          String?
+  storeAddress      String?
+  city              String?
+  state             String?
+  pincode           String?
+  vendorStatus      VendorStatus @default(PENDING)
+  rejectionReason   String?
+  approvedAt        DateTime?
+  approvedBy        String?
+  totalSales        Int          @default(0)
+  rating            Float?
+  isActive          Boolean      @default(true)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  user              User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([vendorStatus])
+  @@index([isActive])
+  @@map("vendor_profiles")
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  isRevoked Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+// model Address {
+//   id          String      @id @default(cuid())
+//   userId      String
+//   latitude    Float?
+//   longitude   Float?
+//   address     String
+//   flatHouseNo String?
+//   area        String?
+//   landmark    String?
+//   personName  String
+//   addressType AddressType @default(HOME)
+//   isDefault   Boolean     @default(false)
+//   createdAt   DateTime    @default(now())
+//   updatedAt   DateTime    @updatedAt
+//   deletedAt   DateTime?
+//   user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+//   @@index([userId])
+//   @@index([deletedAt])
+//   @@map("addresses")
+// }
+model Address {
+  id           String      @id @default(cuid())
+  userId       String
+  latitude     Float?
+  longitude    Float?
+  address      String
+  flatHouseNo  String?
+  area         String?
+  landmark     String?
+  city         String
+  state        String
+  pincode      String
+  personName   String
+  phoneNumber  String
+  addressType  AddressType @default(HOME)
+  isDefault    Boolean     @default(false)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  deletedAt    DateTime?
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([deletedAt])
+  @@map("addresses")
+}
+
+model Card {
+  id             String    @id @default(cuid())
+  userId         String
+  cardType       CardType
+  last4Digits    String    @db.Char(4)
+  gatewayToken   String?   @unique
+  expiryMonth    Int
+  expiryYear     Int
+  cardholderName String
+  isDefault      Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([deletedAt])
+  @@map("cards")
+}
+
+model Category {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  imageUrl  String?
+  isActive  Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  products  Product[]
+
+  @@map("categories")
+}
+
+model Product {
+  id          String        @id @default(cuid())
+  vendorId    String
+  categoryId  String
+  name        String
+  description String?
+  price       Decimal       @db.Decimal(10, 2)
+  stock       Int           @default(0)
+  images      String[]
+  status      ProductStatus @default(DRAFT)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  deletedAt   DateTime?
+  cartItems   CartItem[]
+  orderItems  OrderItem[]
+  category    Category      @relation(fields: [categoryId], references: [id])
+  vendor      User          @relation("VendorProducts", fields: [vendorId], references: [id])
+
+  @@index([vendorId])
+  @@index([categoryId])
+  @@index([status])
+  @@index([deletedAt])
+  @@map("products")
+}
+
+model Cart {
+  id        String     @id @default(cuid())
+  userId    String     @unique
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  items     CartItem[]
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("carts")
+}
+
+model CartItem {
+  id        String   @id @default(cuid())
+  cartId    String
+  productId String
+  quantity  Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  cart      Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product   Product  @relation(fields: [productId], references: [id])
+
+  @@unique([cartId, productId])
+  @@index([cartId])
+  @@index([productId])
+  @@map("cart_items")
+}
+
+// model Order {
+//   id           String      @id @default(cuid())
+//   userId       String
+//   addressId    String
+//   snapName     String
+//   snapPhone    String
+//   snapAddress  String
+//   snapCity     String
+//   snapState    String
+//   snapPincode  String
+//   totalAmount  Decimal     @db.Decimal(10, 2)
+//   status       OrderStatus @default(PENDING)
+//   cancelReason String?
+//   paymentStatus PaymentStatus  @default(PENDING)
+//   razorpayOrderId String?   @unique
+//   razorpayPaymentId String?   @unique
+//   createdAt    DateTime    @default(now())
+//   updatedAt    DateTime    @updatedAt
+//   items        OrderItem[]
+//   user         User        @relation(fields: [userId], references: [id])
+
+//   @@index([userId])
+//   @@index([status])
+//   @@map("orders")
+// }
+model Order {
+  id                String        @id @default(cuid())
+  userId            String
+  addressId         String
+  snapPersonName    String
+  snapPhoneNumber   String
+  snapAddress       String
+  snapFlatHouseNo   String?
+  snapArea          String?
+  snapLandmark      String?
+  snapCity          String
+  snapState         String
+  snapPincode       String
+  totalAmount       Decimal       @db.Decimal(10, 2)
+  status            OrderStatus   @default(PENDING)
+  cancelReason      String?
+  paymentStatus     PaymentStatus @default(PENDING)
+  razorpayOrderId   String?       @unique
+  razorpayPaymentId String?       @unique
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  items             OrderItem[]
+  user              User          @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([status])
+  @@map("orders")
+}
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  productId String
+  vendorId  String
+  snapName  String
+  snapPrice Decimal @db.Decimal(10, 2)
+  snapImage String?
+  quantity  Int
+  subtotal  Decimal @db.Decimal(10, 2)
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product   Product @relation(fields: [productId], references: [id])
+
+  @@index([orderId])
+  @@index([vendorId])
+  @@map("order_items")
+}
+model Wallet {
+  id        String          @id @default(cuid())
+  userId    String          @unique
+  balance   Decimal         @default(0) @db.Decimal(10, 2)
+  isActive  Boolean         @default(true)
+
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions WalletTransaction[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("wallets")
+}
+
+model WalletTransaction {
+  id          String            @id @default(cuid())
+  walletId    String
+  amount      Decimal           @db.Decimal(10, 2)
+  type        TransactionType
+  status      TransactionStatus @default(PENDING)
+  source      TransactionSource
+  description String?
+  referenceId String?           // orderId, razorpayId etc
+
+  wallet      Wallet            @relation(fields: [walletId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime          @default(now())
+
+  @@index([walletId])
+  @@index([status])
+  @@map("wallet_transactions")
+}
+
+enum TransactionType {
+  CREDIT   
+  DEBIT    
+}
+
+enum TransactionStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+enum TransactionSource {
+  RAZORPAY       
+  ORDER_PAYMENT  // used wallet to pay for order
+  ORDER_REFUND   
+  REFERRAL       
+  ADMIN_CREDIT   // admin manually added money
+  ADMIN_DEBIT    // admin manually deducted
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum Role {
+  CUSTOMER
+  VENDOR
+  ADMIN
+}
+
+enum VendorStatus {
+  NOT_APPLIED
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum BusinessType {
+  INDIVIDUAL
+  PARTNERSHIP
+  PRIVATE_LIMITED
+  LLP
+}
+
+enum AddressType {
+  HOME
+  WORK
+  OTHERS
+}
+
+enum CardType {
+  DEBIT
+  CREDIT
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  INACTIVE
+}
